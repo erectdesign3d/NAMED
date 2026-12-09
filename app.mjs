@@ -1,9 +1,9 @@
 import { bundledSSA } from './catalog.mjs';
-import { buildDiscoveryCatalog, drawSuggestion } from './discovery.mjs';
+import { buildDiscoveryCatalog, drawSuggestion } from './discovery.mjs?v=2000';
 import {
   addDay, bonusType, calendarDay, gameDay, nameKey, ranked, replay, validDate,
 } from './game.mjs';
-import { views } from './views.mjs';
+import { views } from './views.mjs?v=2000';
 
 const $ = id => document.getElementById(id);
 const fragment = new URLSearchParams(location.hash.slice(1));
@@ -15,10 +15,10 @@ let backend, user, groupId, group, state, unwatch, activeInvite;
 let screen = 'home', stage = 'welcome', selected = '', spinning, undo;
 let demo = false, demoSlot = 0, busy = false, connected = false, authChecked = false;
 let error = '', toastTimer, accountRequest = 0;
-let filters = { theme: '', keyword: '' };
+let filters = { theme: '' };
 let source = bundledSSA, fullSSA = false;
-let catalog = [];
-let displayedDay;
+const catalog = buildDiscoveryCatalog();
+let displayedDay, displayedCalendarDay;
 
 const now = () => demo ? Date.now() : backend?.now() ?? Date.now();
 const slot = () => demo ? demoSlot : group?.owner.uid === user?.uid ? 0 : 1;
@@ -46,7 +46,6 @@ async function loadCatalog() {
   } catch {
     // The prototype rankings remain available if the publication data cannot load.
   }
-  catalog = buildDiscoveryCatalog(source);
   if (!editing()) render();
 }
 
@@ -78,10 +77,12 @@ function editing() {
 
 function refresh(force = false) {
   if (stage === 'game' && group) {
+    const time = now();
     const previousGender = state?.gender;
-    state = replay(group, now());
+    state = replay(group, time);
     if (previousGender && state.gender !== previousGender) spinning = undefined;
-    displayedDay = gameDay(now());
+    displayedDay = gameDay(time);
+    displayedCalendarDay = calendarDay(time);
   }
   if (force || (!busy && !editing())) render();
 }
@@ -173,7 +174,7 @@ function render() {
     stage, screen, error, demo, demoSlot, authChecked, hasBackend: !!backend, connected,
     user, group, state, busy, pendingInvite: inviteRequested && !!location.hash, activeInvite,
     slot: slot(), now: now(), selected: state ? selectedName() : undefined,
-    deck: state ? deck() : [], spinning, undo, filters, fullSSA, popularity,
+    deck: state ? deck() : [], spinning, undo, filters, popularity,
   };
   const result = views(model);
   $('app').innerHTML = result.body;
@@ -362,7 +363,7 @@ function settings() {
 }
 
 function spin() {
-  filters = { theme: $('theme').value, keyword: $('keyword').value };
+  filters = { theme: $('theme').value };
   spinning = drawSuggestion(catalog, state, filters);
   render();
   requestAnimationFrame(() => {
@@ -461,11 +462,12 @@ document.addEventListener('click', event => {
 document.addEventListener('submit', formAction);
 $('back').onclick = actions.home;
 $('settings').onclick = actions.settings;
-catalog = buildDiscoveryCatalog(source);
 render();
 loadCatalog();
 setInterval(() => {
-  if (stage === 'game' && displayedDay !== gameDay(now())) refresh();
+  if (stage !== 'game') return;
+  const time = now();
+  if (displayedDay !== gameDay(time) || displayedCalendarDay !== calendarDay(time)) refresh();
 }, 15000);
 try {
   backend = await import('./firebase.mjs');

@@ -1,11 +1,15 @@
 import { pool } from './catalog.mjs';
 import { nameKey } from './game.mjs';
 import { themedNames } from './themed.mjs';
+import { genderNeutralNames, popularDiscoveryNames } from './data/discovery-index.mjs';
 import { namesakeDescriptions } from './data/namesake-descriptions.mjs';
 import { namesakeAliases, namesakeFacts, spiritualStories } from './namesake-facts.mjs';
 
-export const themes = ['Popular', 'Scientist', 'Athlete', 'Leader', 'Inventor', 'Artist', 'Explorer',
+export const neutralTheme = 'Gender Neutral';
+export const themes = ['Popular', neutralTheme, 'Scientist', 'Athlete', 'Leader', 'Inventor', 'Artist', 'Explorer',
   'Musician', 'Writer', 'Spiritual', 'Pop Culture'];
+const neutralNames = new Set(genderNeutralNames);
+export const isGenderNeutral = name => neutralNames.has(nameKey(name));
 
 const profilesByTheme = {
   Scientist: 'A scientist associated with this name.',
@@ -50,36 +54,35 @@ export function describeNamesake([name, association, theme, sex]) {
   return { name, namesake, theme, sex, context: blurb, source: fact?.[1] };
 }
 
-export function buildDiscoveryCatalog(ssa) {
+export function buildDiscoveryCatalog() {
   const entries = [...pool, ...themedNames].map(describeNamesake).filter(Boolean);
-  for (const sex of ['Boy', 'Girl']) {
-    for (const [name, [rank]] of Object.entries(ssa[sex])) {
-      if (rank > 500) continue;
+  for (const [sex, names] of Object.entries(popularDiscoveryNames)) {
+    for (const [index, name] of names.entries()) {
       entries.push({
         name, theme: 'Popular', sex,
-        context: 'Ranked #' + rank + ' for ' + (sex === 'Boy' ? 'boys' : 'girls') + ' in the 2025 U.S. Social Security name data.',
+        context: 'Ranked #' + (index + 1) + ' for ' + (sex === 'Boy' ? 'boys' : 'girls') + ' in the 2025 U.S. Social Security name data.',
       });
     }
   }
   return entries;
 }
 
-export function drawSuggestion(catalog, state, { theme, keyword = '' }, random = Math.random) {
-  const sexes = state.gender === 'Surprise' ? ['Boy', 'Girl'] : [state.gender];
+export function drawSuggestion(catalog, state, { theme }, random = Math.random) {
+  const neutralOnly = theme === neutralTheme;
+  const pools = neutralOnly ? [neutralTheme] : state.gender === 'Surprise' ? ['Boy', 'Girl'] : [state.gender];
   const given = new Set(state.names.map(entry => nameKey(entry.name)));
-  const query = nameKey(keyword);
-  const bySex = new Map(sexes.map(sex => [sex, new Map()]));
+  const candidates = new Map(pools.map(pool => [pool, new Map()]));
 
   for (const entry of catalog) {
-    const bucket = bySex.get(entry.sex);
-    if (!bucket || (theme && entry.theme !== theme)) continue;
+    if (neutralOnly ? !isGenderNeutral(entry.name) : theme && entry.theme !== theme) continue;
+    const bucket = candidates.get(neutralOnly ? neutralTheme : entry.sex);
     const key = nameKey(entry.name);
-    if (given.has(key) || state.rejected.has(key)) continue;
-    if (query && !nameKey([entry.name, entry.namesake, entry.theme, entry.context].join(' ')).includes(query)) continue;
+    if (!bucket || given.has(key) || state.rejected.has(key)) continue;
+    if (neutralOnly && bucket.get(key)?.namesake && !entry.namesake) continue;
     bucket.set(key, entry);
   }
 
-  const available = [...bySex.values()].filter(bucket => bucket.size > 0);
+  const available = [...candidates.values()].filter(bucket => bucket.size > 0);
   if (!available.length) return null;
   const bucket = available.length === 1 ? available[0] : available[Math.floor(random() * available.length)];
   const choices = [...bucket.values()];

@@ -2,12 +2,13 @@ import {
   addDay, bonusType, dateAtNoon, daysLeft, gameDay, marked, nextFriday, ranked, score, slotKey,
 } from './game.mjs';
 import { dateFacts } from './facts.mjs';
-import { themes } from './discovery.mjs';
+import { isGenderNeutral, neutralTheme, themes } from './discovery.mjs?v=2000';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[char]);
 const caps = value => esc(String(value ?? '').toLocaleUpperCase());
+const neutralTag = name => isGenderNeutral(name) ? `<span class="name-tag">${caps(neutralTheme)}</span>` : '';
 const sexOptions = ['Boy', 'Girl', 'Surprise'];
 const titles = ['Mother', 'Father', 'Other'];
 const tabs = [['home', '⌂'], ['play', '▷'], ['results', '☷'], ['add', '＋']];
@@ -86,7 +87,7 @@ function entry(name, rank, state) {
   const linkText = association(name);
   return `<button class="card entry row" data-action="nav" data-page="play" data-name="${esc(name.id)}">
     ${rank === null ? '' : `<span class="rank">${rank}</span>`}
-    <span class="entry-name"><strong class="${name.status === 'active' ? '' : 'strike'}">${caps(name.name)}</strong> ${stars}
+    <span class="entry-name"><strong class="${name.status === 'active' ? '' : 'strike'}">${caps(name.name)}</strong> ${stars} ${neutralTag(name.name)}
     ${linkText ? `<small>${linkText}</small>` : ''}${note ? `<small>${esc(note)}</small>` : ''}</span>
     ${rank === null ? '' : `<b>${score(name).toFixed(1)}</b>`}<span aria-hidden="true">›</span></button>`;
 }
@@ -164,7 +165,7 @@ function play(model) {
     return button(title, 'vote', `data-value="${value}" class="${mineMark}${otherMark}" aria-pressed="${mine === value}"${disabled(frozen)}`);
   }).join('');
   return `<section class="card accent center" id="vote-card"><div class="card-count">Card ${i + 1} of ${deck.length}</div>
-    <h1>${caps(n.name)}</h1>${association(n) ? `<p>${association(n)}</p>` : ''}
+    <h1>${caps(n.name)}</h1>${neutralTag(n.name)}${association(n) ? `<p>${association(n)}</p>` : ''}
     ${state.parents[1 - slot] ? `<p class="parent-${1 - slot}">${caps(state.parents[1 - slot].name)} · ${theirs ? caps(theirs) : 'Not marked yet'}</p>` : ''}
     ${button(n.liked ? '♥ Story liked · +0.1' : '♡ Like this story', 'like', `class="story" aria-pressed="${n.liked}"${disabled(frozen)}`)}
     <p class="muted tiny">${esc(popularity(n.name, state.gender))}</p>${searchLink(n.name)}
@@ -186,10 +187,10 @@ function results(model) {
 
 function wheelCard(suggestion, popularity, gender) {
   if (suggestion === undefined) return '';
-  if (!suggestion) return '<p class="card" id="wheel-result" tabindex="-1">No unused suggestions match. Try another theme or keyword.</p>';
+  if (!suggestion) return '<p class="card" id="wheel-result" tabindex="-1">No unused names match this theme. Try another theme.</p>';
   const { name, namesake, theme, sex, context, source } = suggestion;
   return `<section class="card accent center" id="wheel-result" tabindex="-1" aria-labelledby="wheel-name">
-    <p class="meta wheel-theme">${caps(theme)} · ${caps(sex)}</p>
+    <p class="meta wheel-theme">${caps(theme)} · ${isGenderNeutral(name) ? caps(neutralTheme) : caps(sex)}</p>
     <h1 id="wheel-name">${caps(name)}</h1>
     ${namesake ? `<h3 class="wheel-namesake">${caps(namesake)}</h3>` : ''}
     <p>${esc(context)}${source ? ` <a class="wheel-source" href="${esc(source)}" target="_blank" rel="noopener noreferrer">Source</a>` : ''}</p>
@@ -198,7 +199,7 @@ function wheelCard(suggestion, popularity, gender) {
 }
 
 function add(model) {
-  const { spinning, filters, popularity, state, fullSSA } = model;
+  const { spinning, filters, popularity, state } = model;
   return `<section class="card accent"><h2>Add a name</h2><form id="add-form">
     <label>First name<input name="name" maxlength="80" placeholder="e.g. Theodore" required></label>
     <label>Namesake <span>(optional)</span><input name="namesake" maxlength="160"></label>
@@ -207,9 +208,7 @@ function add(model) {
     <section class="panel"><h2>⟳ Spin the wheel</h2><p>Yes or Maybe adds a suggestion. No dismisses it for your group.</p>
     <label>Theme<select id="theme"><option value="">All themes</option>${themes.map(t =>
       `<option value="${esc(t)}"${t === filters.theme ? ' selected' : ''}>${caps(t)}</option>`).join('')}</select></label>
-    <label>Keyword <span>(optional)</span><input id="keyword" value="${esc(filters.keyword)}" placeholder="e.g. space"></label>
-    ${button('Spin the wheel', 'spin')}
-    ${!fullSSA ? '<p class="tiny">Using the bundled rankings while the full SSA data is unavailable.</p>' : ''}</section>
+    ${button('Spin the wheel', 'spin')}</section>
     ${wheelCard(spinning, popularity, state.gender)}`;
 }
 
