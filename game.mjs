@@ -3,6 +3,7 @@ import { defaultAvatar, genders, validAvatar } from './avatar.mjs';
 export const zone = 'America/New_York';
 export const votes = { yes: 1, maybe: 0.5, no: 0 };
 const dayMs = 86400000;
+const firstAdditiveCut = '2026-12-11';
 const clock = new Intl.DateTimeFormat('en-CA', {
   timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
   hour: '2-digit', hourCycle: 'h23',
@@ -43,14 +44,22 @@ export function daysLeft(day, now) {
 }
 
 export function score(name) {
-  const marks = Object.values(name.marks);
-  return (marks.length ? marks.reduce((sum, mark) => sum + votes[mark], 0) / marks.length : 0)
-    + (name.liked ? 0.1 : 0) + name.bonus.length;
+  const marks = Object.values(name.marks).reduce((total, mark) => total + 10 * votes[mark], 0);
+  const storyLikes = Object.keys(name.storyLikes || {}).length;
+  return (marks + storyLikes + 10 * name.bonus.length) / 10;
 }
 
-export function ranked(state) {
+function previousCutScore(name) {
+  const marks = Object.values(name.marks);
+  // The old shared toggle was on when the number of active per-parent likes was odd.
+  const storyLiked = Object.keys(name.storyLikes).length === 1;
+  return (marks.length ? marks.reduce((sum, mark) => sum + votes[mark], 0) / marks.length : 0)
+    + (storyLiked ? 0.1 : 0) + name.bonus.length;
+}
+
+export function ranked(state, points = score) {
   return state.names.filter(name => name.status === 'active')
-    .sort((a, b) => score(b) - score(a) || alphabet.compare(a.name, b.name)
+    .sort((a, b) => points(b) - points(a) || alphabet.compare(a.name, b.name)
       || (a.id < b.id ? -1 : 1));
 }
 
@@ -74,7 +83,8 @@ export function bonusType(state, name, slot, day) {
 function cutThrough(state, lastDay, day) {
   if (!lastDay || lastDay >= day) return lastDay;
   for (let cut = nextCutAfterDay(lastDay); cut <= day; cut = addDay(cut, 7)) {
-    const list = ranked(state);
+    // Replay completed cuts with their original rule so later votes, bonuses and refunds stay valid.
+    const list = ranked(state, cut < firstAdditiveCut ? previousCutScore : score);
     if (list.length <= 3) break;
     for (const name of list.slice(Math.max(3, list.length - 2)).reverse()) {
       name.status = 'cut';
@@ -140,7 +150,7 @@ function applyEvent({ state, event, id, slot, day, name, byName, byId, lastVote 
       }
       const added = {
         id, name: text, namesake: event.namesake || '', reason: event.reason || '',
-        marks: {}, bonus: [], status: 'active', liked: false,
+        marks: {}, storyLikes: {}, bonus: [], status: 'active',
       };
       if (event.vote) added.marks[slot] = event.vote;
       byName.set(key, added);
@@ -172,7 +182,8 @@ function applyEvent({ state, event, id, slot, day, name, byName, byId, lastVote 
       return true;
     }
     case 'like':
-      name.liked = !name.liked;
+      if (name.storyLikes[slot]) delete name.storyLikes[slot];
+      else name.storyLikes[slot] = true;
       return true;
     case 'bonus': {
       const type = bonusType(state, name, slot, day);

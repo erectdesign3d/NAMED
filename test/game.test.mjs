@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bonusType, gameDay, nextFriday, ranked, replay, score, slotKey } from '../game.mjs';
 import { defaultAvatar } from '../avatar.mjs';
+import { views } from '../views.mjs';
 
 const at = time => Date.parse(time);
 const thursday = at('2027-03-11T17:15:00Z');
@@ -61,7 +62,7 @@ test('round-trip marking, undo ownership, story score, and frozen unanimous No',
   assert.deepEqual(first.names[0].marks, { 0: 'yes', 1: 'maybe' });
   assert.equal(first.receipts.get('d'), false);
   assert.equal(first.receipts.get('e'), true);
-  assert.equal(score(first.names[0]), 0.85);
+  assert.equal(score(first.names[0]), 1.6);
 
   event(group, 'h', 'vote', { target: 'a', vote: 'no' }, thursday + 9);
   assert.equal(replay(group, thursday + 9).names[0].status, 'active');
@@ -70,6 +71,65 @@ test('round-trip marking, undo ownership, story score, and frozen unanimous No',
   const frozen = replay(group, thursday + 12);
   assert.equal(frozen.names[0].status, 'crossed');
   assert.equal(frozen.receipts.get('j'), false);
+});
+
+test('both parents add their own vote and story points', () => {
+  const group = fixture();
+  event(group, 'a', 'add', { name: 'Ada', vote: 'yes' }, thursday + 1);
+  event(group, 'b', 'vote', { target: 'a', vote: 'yes' }, thursday + 2, 'partner');
+  event(group, 'c', 'like', { target: 'a' }, thursday + 3);
+  event(group, 'd', 'like', { target: 'a' }, thursday + 4, 'partner');
+  event(group, 'e', 'like', { target: 'a' }, thursday + 5);
+  event(group, 'f', 'vote', { target: 'a', vote: 'maybe' }, thursday + 6);
+  event(group, 'g', 'vote', { target: 'a', vote: 'no' }, thursday + 7);
+  // Replay receives snapshots of the event history at each step.
+  const read = ms => replay({
+    ...group,
+    events: Object.fromEntries(Object.entries(group.events).filter(([, value]) => value.at <= thursday + ms)),
+  }, thursday + ms).names[0];
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(ms => score(read(ms))), [1, 2, 2.1, 2.2, 2.1, 1.6, 1.1]);
+  assert.deepEqual(read(7).storyLikes, { 1: true });
+});
+
+test('the first cut after the scoring change uses the new totals and older cuts replay as before', () => {
+  for (const [date, eliminated] of [['2026-12-04', 'Cleo'], ['2026-12-11', 'Dani']]) {
+    const cut = at(date + 'T17:00:00Z');
+    const start = cut - 86400000;
+    const group = fixture(true, start);
+    group.owner = { ...owner, at: start };
+    for (const [i, name] of ['Ada', 'Blair', 'Cleo', 'Dani'].entries()) {
+      const target = 'add' + i;
+      event(group, target, 'add', { name, vote: 'yes' }, start + 1);
+      if (i < 3) event(group, 'vote' + i, 'vote', { target, vote: i === 2 ? 'maybe' : 'yes' }, start + 2, 'partner');
+      if (i < 2) event(group, 'like' + i, 'like', { target }, start + 3);
+    }
+    const result = replay(group, cut);
+    assert.equal(result.names.find(name => name.status === 'cut')?.name, eliminated);
+  }
+});
+
+test('both parents can see the partner’s favorite outside the top three and on its card', () => {
+  const group = fixture();
+  for (const [i, name] of ['Ada', 'Blair', 'Cleo', 'Dani'].entries()) {
+    const target = 'add' + i;
+    event(group, target, 'add', { name, vote: i === 3 ? 'no' : 'yes' }, thursday + 1);
+    event(group, 'vote' + i, 'vote', { target, vote: i === 3 ? 'maybe' : 'yes' }, thursday + 2, 'partner');
+  }
+  event(group, 'favorite', 'bonus', { target: 'add3', type: 'daily' }, thursday + 3, 'partner');
+  event(group, 'story', 'like', { target: 'add3' }, thursday + 4, 'partner');
+  const state = replay(group, thursday + 5);
+  const selected = state.names.find(name => name.id === 'add3');
+  assert.equal(ranked(state).at(-1).id, selected.id);
+  const model = { stage: 'game', state, selected, deck: ranked(state), now: thursday + 5, demo: true, popularity: () => '' };
+  for (const slot of [0, 1]) {
+    const home = views({ ...model, slot, screen: 'home' }).body;
+    assert.match(home, /class="card favorites".*SAM.*DANI.*Top 3 right now/s);
+    const results = views({ ...model, slot, screen: 'results' }).body;
+    assert.match(results, /aria-label="SAM’s favorite"/);
+    const play = views({ ...model, slot, screen: 'play' }).body;
+    assert.match(play, /1.6 points.*aria-label="SAM’s favorite"/s);
+    assert.match(play, slot === 0 ? /class="story" aria-pressed="false"/ : /class="story" aria-pressed="true"/);
+  }
 });
 
 test('list races and rejection descend from a deterministic event order', () => {

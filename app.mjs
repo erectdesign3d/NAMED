@@ -2,8 +2,8 @@ import { bundledSSA } from './catalog.mjs';
 import { buildDiscoveryCatalog, drawSuggestion } from './discovery.mjs?v=2000';
 import {
   addDay, bonusType, calendarDay, gameDay, nameKey, ranked, replay, validDate,
-} from './game.mjs?v=womb';
-import { avatarEditor, reminderDialog, views } from './views.mjs?v=womb';
+} from './game.mjs?v=score';
+import { avatarEditor, reminderDialog, views } from './views.mjs?v=score';
 import { defaultAvatar, describeAvatar, genders, paintAvatar, traits } from './avatar.mjs';
 
 const $ = id => document.getElementById(id);

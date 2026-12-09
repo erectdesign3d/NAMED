@@ -15,6 +15,8 @@ Each group has an immutable creator slot and room for one partner. Joining adds 
 
 Realtime Database checks membership, field shapes, and the authenticated author of each append-only game action. The game replays actions using Firebase-resolved timestamps, with an event-ID tie breaker. Each phone derives the same scores and legal moves from the same actions. The app rejects the effect of duplicate bonuses and actions against closed cards during replay. This Spark-compatible design downloads a group’s action history. It is sized for pairs, with no server job or per-member write rate limit.
 
+Each parent contributes 1 point for Yes, 0.5 for Maybe, and 0.1 for a story like. No adds zero. Each applied daily bonus or refund adds 1 point. A parent’s favorite is the active name that has received the most bonus points from that parent. Completed weekly cuts before December 11, 2026 replay with the scoring rule in effect when they ran.
+
 Daily game time follows America/New_York. Friday cuts start after the second parent joins. The app computes due cuts when it opens or passes the noon boundary. There is no scheduled background job. Each point previously spent on a cut name earns its owner one refund. Refund points may be spent after that day’s ordinary bonus and expire at the next noon.
 
 ## Daily voting reminder

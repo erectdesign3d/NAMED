@@ -30,6 +30,14 @@ main { padding-bottom: calc(105px + env(safe-area-inset-bottom)); }
 .entry-name strong { font: bold 25px Georgia; }
 .entry small { display: block; margin-top: 3px; }
 .star { font-size: 13px; }
+.favorites h2 { margin-top: 0; }
+.favorite-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  margin: 4px 0; padding: 10px 12px; color: #142b45; background: #eee5ef; text-align: left;
+  border-radius: 10px; overflow-wrap: anywhere;
+}
+.favorite-row strong { text-align: right; }
+.favorite-row > span:first-child { font-weight: 750; }
 .name-tag {
   display: inline-block; padding: 3px 7px; border-radius: 8px;
   background: #c8deef; color: #214d70; font-size: 10px; font-weight: 750; vertical-align: middle;
