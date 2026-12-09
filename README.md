@@ -17,6 +17,10 @@ Realtime Database checks membership, field shapes, and the authenticated author 
 
 Daily game time follows America/New_York. Friday cuts start after the second parent joins. The app computes due cuts when it opens or passes the noon boundary. There is no scheduled background job. Each point previously spent on a cut name earns its owner one refund. Refund points may be spent after that day’s ordinary bonus and expire at the next noon.
 
+## Daily voting reminder
+
+From Home, choose **Add daily reminder** under Daily Bonus Votes. Apple Calendar can subscribe to the public reminder calendar. Google Calendar opens a draft event. Outlook and other compatible apps can import the calendar file. Keep event alerts enabled so your calendar can remind you at noon Eastern. Each person adds the reminder to their own calendar.
+
 ## Data and artwork
 
 - Popularity uses the SSA national files as mirrored by [Meplar](https://meplar.com/datasets/us-baby-names/), with 2,181,032 published rows across 1880–2025. The wheel has 2,000 distinct spellings across themed names and the top 836 in each 2025 SSA category. [SSA data and suppression rules](https://www.ssa.gov/oact/babynames/limits.html)

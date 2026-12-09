@@ -3,7 +3,7 @@ import { buildDiscoveryCatalog, drawSuggestion } from './discovery.mjs?v=2000';
 import {
   addDay, bonusType, calendarDay, gameDay, nameKey, ranked, replay, validDate,
 } from './game.mjs';
-import { views } from './views.mjs?v=2000';
+import { reminderDialog, views } from './views.mjs?v=calendar';
 
 const $ = id => document.getElementById(id);
 const fragment = new URLSearchParams(location.hash.slice(1));
@@ -357,9 +357,13 @@ async function formAction(event) {
 function settings() {
   if (!state) return;
   const profile = state.parents[slot()];
-  const content = views({ screen: 'settings', state, profile, demo, demoSlot });
-  $('modal').innerHTML = content;
-  $('modal').showModal();
+  openDialog(views({ screen: 'settings', state, profile, demo, demoSlot }));
+}
+
+function openDialog(content) {
+  const modal = $('modal');
+  modal.innerHTML = content;
+  modal.showModal();
 }
 
 function spin() {
@@ -380,6 +384,7 @@ function spin() {
 
 const actions = {
   home: () => navigate('home'),
+  reminder: () => openDialog(reminderDialog(now())),
   nav: button => navigate(button.dataset.page, button.dataset.name || undefined),
   signin: async () => {
     if (!backend || busy) return;

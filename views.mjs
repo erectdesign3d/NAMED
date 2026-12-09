@@ -3,6 +3,7 @@ import {
 } from './game.mjs';
 import { dateFacts } from './facts.mjs';
 import { isGenderNeutral, neutralTheme, themes } from './discovery.mjs?v=2000';
+import { appleReminderUrl, googleReminderUrl, reminderFile } from './calendar.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -135,7 +136,8 @@ function home(model) {
         const name = state.daily[slotKey(day, i)];
         return `<p><b>${caps(parent.name)}</b> · ${name ? caps(name) : 'Available today'}</p>`;
       }).join('')}
-      <p>Refund points for today · ${state.refunds[slotKey(day, slot)] || 0}</p></section>
+      <p>Refund points for today · ${state.refunds[slotKey(day, slot)] || 0}</p>
+      ${button('Add daily reminder', 'reminder')}</section>
     <section class="panel"><h2>✂ The weekly cut</h2>
       ${state.parents[1] ? `<p>Next cut · Friday, ${dateLabel(nextFriday(now))} at noon Eastern. The lowest two leave until three remain.</p>
         <h3>At risk right now</h3>${risk.map(n => `<p>${caps(n.name)} · ${score(n).toFixed(1)}</p>`).join('') || '<p>No names are at risk.</p>'}`
@@ -214,12 +216,24 @@ function add(model) {
 
 function settings(model) {
   const { profile, state, demo, demoSlot } = model;
-  return `<h2 id="settings-title">Settings</h2>
+  return `<h2 id="dialog-title">Settings</h2>
     <form id="profile-form">${profileFields(profile)}<button>Save your profile</button></form>
     <form id="baby-form">${babyFields(state)}<button>Save baby details</button></form>
     <p class="tiny">Game days start at noon Eastern. Weekly cuts begin after a second parent joins. Cut refunds expire at noon the next day.</p>
     ${button(demo ? 'Play as ' + caps(state.parents[1 - demoSlot].name) : 'Sign out', demo ? 'switch' : 'signout', 'class="secondary"')}
     ${demo ? button('Leave demo', 'signout', 'class="secondary"') : ''}
+    ${button('Close', 'close', 'class="text-button"')}`;
+}
+
+export function reminderDialog(at) {
+  return `<h2 id="dialog-title">Daily voting reminder</h2>
+    <p>Repeats at noon Eastern. Save it in your calendar and keep event alerts on.</p>
+    <div class="reminder-options">
+      <a class="action secondary" href="${esc(appleReminderUrl)}">Apple Calendar</a>
+      <a class="action secondary" href="${esc(googleReminderUrl(at))}" target="_blank" rel="noopener noreferrer">Google Calendar</a>
+      <a class="action secondary" href="./${reminderFile}" download>Download calendar file</a>
+    </div>
+    <p class="tiny muted">In Apple Calendar, turn on Event Alerts for the subscription. In Google Calendar, check that it repeats daily and set the alert for the time of the event.</p>
     ${button('Close', 'close', 'class="text-button"')}`;
 }
 
