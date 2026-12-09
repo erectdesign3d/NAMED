@@ -1,7 +1,7 @@
-import { pool, bundledSSA } from './catalog.mjs';
-import { themedNames } from './themed.mjs';
+import { bundledSSA } from './catalog.mjs';
+import { buildDiscoveryCatalog, drawSuggestion } from './discovery.mjs';
 import {
-  addDay, bonusType, calendarDay, gameDay, nameKey, ranked, replay, validDate,
+  addDay, bonusType, calendarDay, gameDay, ranked, replay, validDate,
 } from './game.mjs';
 import { views } from './views.mjs';
 
@@ -46,17 +46,8 @@ async function loadCatalog() {
   } catch {
     // The prototype rankings remain available if the publication data cannot load.
   }
-  updateCatalog();
+  catalog = buildDiscoveryCatalog(source);
   if (!editing()) render();
-}
-
-function updateCatalog() {
-  catalog = [...pool.filter(entry => entry[2] !== 'Popular'), ...themedNames];
-  for (const sex of ['Boy', 'Girl']) {
-    for (const [name, [rank]] of Object.entries(source[sex])) {
-      if (rank <= 500) catalog.push([name, '2025 SSA rank #' + rank, 'Popular', sex]);
-    }
-  }
 }
 
 function popularity(name, gender) {
@@ -87,7 +78,9 @@ function editing() {
 
 function refresh(force = false) {
   if (stage === 'game' && group) {
+    const previousGender = state?.gender;
     state = replay(group, now());
+    if (previousGender && state.gender !== previousGender) spinning = undefined;
     displayedDay = gameDay(now());
   }
   if (force || (!busy && !editing())) render();
@@ -370,14 +363,18 @@ function settings() {
 
 function spin() {
   filters = { theme: $('theme').value, keyword: $('keyword').value };
-  const keyword = nameKey(filters.keyword);
-  const used = new Set(state.names.map(entry => nameKey(entry.name)));
-  const possible = catalog.filter(row => (state.gender === 'Surprise' || row[3] === state.gender)
-    && (!filters.theme || row[2] === filters.theme) && (!keyword || nameKey(row.join(' ')).includes(keyword))
-    && !used.has(nameKey(row[0])) && !state.rejected.has(nameKey(row[0])));
-  const unique = [...new Map(possible.map(row => [nameKey(row[0]), row])).values()];
-  spinning = unique[Math.floor(Math.random() * unique.length)] || null;
+  spinning = drawSuggestion(catalog, state, filters);
   render();
+  requestAnimationFrame(() => {
+    const result = $('wheel-result');
+    if (!result) return;
+    $('app').style.setProperty('--wheel-card-height', result.offsetHeight + 'px');
+    result.focus({ preventScroll: true });
+    result.scrollIntoView({
+      block: 'center',
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+  });
 }
 
 const actions = {
@@ -432,10 +429,10 @@ const actions = {
   spin,
   'spin-vote': async button => {
     if (!spinning) return;
-    const [name, namesake] = spinning;
+    const { name, namesake, context } = spinning;
     const vote = button.dataset.value;
     if (await (vote === 'no' ? saveEvent('reject', { name })
-      : saveEvent('add', { name, namesake, vote }))) {
+      : saveEvent('add', { name, ...(namesake ? { namesake } : {}), reason: context, vote }))) {
       spinning = undefined;
       render();
       toast(vote === 'no' ? 'Suggestion dismissed.' : 'Added to the list.');
@@ -464,7 +461,7 @@ document.addEventListener('click', event => {
 document.addEventListener('submit', formAction);
 $('back').onclick = actions.home;
 $('settings').onclick = actions.settings;
-updateCatalog();
+catalog = buildDiscoveryCatalog(source);
 render();
 loadCatalog();
 setInterval(() => {

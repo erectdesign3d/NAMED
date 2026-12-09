@@ -2,13 +2,14 @@ import {
   addDay, bonusType, dateAtNoon, daysLeft, gameDay, marked, nextFriday, ranked, score, slotKey,
 } from './game.mjs';
 import { dateFacts } from './facts.mjs';
+import { themes } from './discovery.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[char]);
+const caps = value => esc(String(value ?? '').toLocaleUpperCase());
 const sexOptions = ['Boy', 'Girl', 'Surprise'];
-const themes = ['Popular', 'Scientist', 'Athlete', 'Leader', 'Inventor', 'Artist', 'Explorer',
-  'Musician', 'Writer', 'Spiritual', 'Pop Culture'];
+const titles = ['Mother', 'Father', 'Other'];
 const tabs = [['home', '⌂'], ['play', '▷'], ['results', '☷'], ['add', '＋']];
 const voteOptions = [['yes', '♥ Yes'], ['maybe', '– Maybe'], ['no', '× No']];
 const disabled = value => value ? ' disabled' : '';
@@ -26,14 +27,17 @@ function button(label, action, attributes = '') {
 }
 
 function profileFields(profile = {}) {
+  const current = String(profile.title || '').trim().toLowerCase();
+  const selected = ['mom', 'mother'].includes(current) ? 'Mother'
+    : ['dad', 'father'].includes(current) ? 'Father' : 'Other';
   return `<label>Your name<input name="name" autocomplete="given-name" value="${esc(profile.name)}" maxlength="80" required></label>
-    <label>Your title<input name="title" list="titles" placeholder="Parent, Mom, Dad…" value="${esc(profile.title)}" maxlength="40" required></label>
-    <datalist id="titles"><option>Parent</option><option>Mother</option><option>Father</option><option>Mom</option><option>Dad</option></datalist>`;
+    <label>Your title<select name="title" required>${titles.map(title =>
+      `<option value="${title}"${title === selected ? ' selected' : ''}>${caps(title)}</option>`).join('')}</select></label>`;
 }
 
 function babyFields(baby = {}) {
   return `<label>Baby’s gender<select name="gender">${sexOptions.map(sex =>
-    `<option${(baby.gender ?? 'Surprise') === sex ? ' selected' : ''}>${sex}</option>`).join('')}</select></label>
+    `<option value="${sex}"${(baby.gender ?? 'Surprise') === sex ? ' selected' : ''}>${caps(sex)}</option>`).join('')}</select></label>
     <div class="grid"><label>Due date<input type="date" name="due" value="${esc(baby.due)}" required></label>
     <label>Naming deadline<input type="date" name="deadline" value="${esc(baby.deadline)}" required></label></div>`;
 }
@@ -70,17 +74,20 @@ function favorite(state, slot) {
   return ranked(state).filter(name => points(name) > 0).sort((a, b) => points(b) - points(a))[0]?.id;
 }
 
-function association(name, fallback = '') {
-  return [name.namesake, name.reason].filter(Boolean).map(esc).join(' · ') || fallback;
+function association(name) {
+  const [namesake, ...notes] = (name.namesake || '').split(' — ');
+  return [caps(namesake), ...notes.map(esc), esc(name.reason)].filter(Boolean).join(' · ');
 }
 
 function entry(name, rank, state) {
   const stars = state.parents.map((parent, i) => parent && favorite(state, i) === name.id
-    ? `<span class="parent-${i} star" title="${esc(parent.name)}’s favorite">★${esc(parent.name[0])}</span>` : '').join(' ');
+    ? `<span class="parent-${i} star" title="${caps(parent.name)}’s favorite">★${caps(parent.name[0])}</span>` : '').join(' ');
+  const note = name.status === 'crossed' ? 'Both parents voted no' : name.note;
+  const linkText = association(name);
   return `<button class="card entry row" data-action="nav" data-page="play" data-name="${esc(name.id)}">
     ${rank === null ? '' : `<span class="rank">${rank}</span>`}
-    <span class="entry-name"><strong class="${name.status === 'active' ? '' : 'strike'}">${esc(name.name)}</strong> ${stars}
-    <small>${association(name, esc(name.note || ''))}</small></span>
+    <span class="entry-name"><strong class="${name.status === 'active' ? '' : 'strike'}">${caps(name.name)}</strong> ${stars}
+    ${linkText ? `<small>${linkText}</small>` : ''}${note ? `<small>${esc(note)}</small>` : ''}</span>
     ${rank === null ? '' : `<b>${score(name).toFixed(1)}</b>`}<span aria-hidden="true">›</span></button>`;
 }
 
@@ -122,11 +129,15 @@ function home(model) {
     ${invitePanel(model)}
     <section class="panel"><h2>☆ Daily bonus votes</h2>
       <p>Each parent gets one +1 vote at noon after marking 90% of active names.</p>
-      ${state.parents.map((parent, i) => parent ? `<p><b>${esc(parent.name)}</b> · ${esc(state.daily[slotKey(day, i)] || 'Available today')}</p>` : '').join('')}
+      ${state.parents.map((parent, i) => {
+        if (!parent) return '';
+        const name = state.daily[slotKey(day, i)];
+        return `<p><b>${caps(parent.name)}</b> · ${name ? caps(name) : 'Available today'}</p>`;
+      }).join('')}
       <p>Refund points for today · ${state.refunds[slotKey(day, slot)] || 0}</p></section>
     <section class="panel"><h2>✂ The weekly cut</h2>
       ${state.parents[1] ? `<p>Next cut · Friday, ${dateLabel(nextFriday(now))} at noon Eastern. The lowest two leave until three remain.</p>
-        <h3>At risk right now</h3>${risk.map(n => `<p>${esc(n.name)} · ${score(n).toFixed(1)}</p>`).join('') || '<p>No names are at risk.</p>'}`
+        <h3>At risk right now</h3>${risk.map(n => `<p>${caps(n.name)} · ${score(n).toFixed(1)}</p>`).join('') || '<p>No names are at risk.</p>'}`
         : '<p>Weekly cuts start after your partner joins.</p>'}</section>`;
 }
 
@@ -153,12 +164,12 @@ function play(model) {
     return button(title, 'vote', `data-value="${value}" class="${mineMark}${otherMark}" aria-pressed="${mine === value}"${disabled(frozen)}`);
   }).join('');
   return `<section class="card accent center" id="vote-card"><div class="card-count">Card ${i + 1} of ${deck.length}</div>
-    <h1>${esc(n.name)}</h1>${association(n) ? `<p>${association(n)}</p>` : ''}
-    ${state.parents[1 - slot] ? `<p class="parent-${1 - slot}">${esc(state.parents[1 - slot].name)} · ${theirs ? esc(theirs) : 'Not marked yet'}</p>` : ''}
+    <h1>${caps(n.name)}</h1>${association(n) ? `<p>${association(n)}</p>` : ''}
+    ${state.parents[1 - slot] ? `<p class="parent-${1 - slot}">${caps(state.parents[1 - slot].name)} · ${theirs ? caps(theirs) : 'Not marked yet'}</p>` : ''}
     ${button(n.liked ? '♥ Story liked · +0.1' : '♡ Like this story', 'like', `class="story" aria-pressed="${n.liked}"${disabled(frozen)}`)}
     <p class="muted tiny">${esc(popularity(n.name, state.gender))}</p>${searchLink(n.name)}
     <div class="votes">${voteButtons}</div>
-    ${frozen ? `<p>${esc(n.note || 'Crossed out by both parents')} · Voting closed</p>` :
+    ${frozen ? `<p>${esc(n.note || 'Both parents voted no')} · Voting closed</p>` :
       button(type === 'refund' ? '☆ Cast refund point' : type === 'daily' ? '☆ Cast daily bonus +1'
         : rested ? 'Rest day' : state.daily[slotKey(day, slot)] ? 'Daily bonus used' : 'Bonus unlocks at 90%', 'bonus', disabled(!type))}
     </section><div class="grid">${button('‹ Previous', 'move', `class="secondary" data-direction="-1"${disabled(i === 0)}`)}
@@ -168,9 +179,22 @@ function play(model) {
 
 function results(model) {
   const { state, deck } = model;
+  const eliminated = deck.filter(n => n.status !== 'active').sort((a, b) => b.closed - a.closed);
   return `<h2>The big list</h2>${ranked(state).map((n, i) => entry(n, i + 1, state)).join('') || '<p>No active names yet.</p>'}
-    ${[['crossed', 'Crossed out'], ['cut', 'Eliminated']].map(([status, title]) =>
-      `<h2>${title}</h2>${deck.filter(n => n.status === status).map(n => entry(n, null, state)).join('') || '<p>None</p>'}`).join('')}`;
+    <h2>Eliminated</h2>${eliminated.map(n => entry(n, null, state)).join('') || '<p>None</p>'}`;
+}
+
+function wheelCard(suggestion, popularity, gender) {
+  if (suggestion === undefined) return '';
+  if (!suggestion) return '<p class="card" id="wheel-result" tabindex="-1">No unused suggestions match. Try another theme or keyword.</p>';
+  const { name, namesake, theme, sex, context, source } = suggestion;
+  return `<section class="card accent center" id="wheel-result" tabindex="-1" aria-labelledby="wheel-name">
+    <p class="meta wheel-theme">${caps(theme)} · ${caps(sex)}</p>
+    <h1 id="wheel-name">${caps(name)}</h1>
+    ${namesake ? `<h3 class="wheel-namesake">${caps(namesake)}</h3>` : ''}
+    <p>${esc(context)}${source ? ` <a class="wheel-source" href="${esc(source)}" target="_blank" rel="noopener noreferrer">Source</a>` : ''}</p>
+    <p class="muted tiny">${esc(popularity(name, gender))}</p>${searchLink(name)}
+    <div class="votes">${voteOptions.map(([value, label]) => button(label, 'spin-vote', `data-value="${value}"`)).join('')}</div></section>`;
 }
 
 function add(model) {
@@ -182,14 +206,11 @@ function add(model) {
     <button>Add to the list</button></form></section>
     <section class="panel"><h2>⟳ Spin the wheel</h2><p>Yes or Maybe adds a suggestion. No dismisses it for your group.</p>
     <label>Theme<select id="theme"><option value="">All themes</option>${themes.map(t =>
-      `<option${t === filters.theme ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
+      `<option value="${esc(t)}"${t === filters.theme ? ' selected' : ''}>${caps(t)}</option>`).join('')}</select></label>
     <label>Keyword <span>(optional)</span><input id="keyword" value="${esc(filters.keyword)}" placeholder="e.g. space"></label>
     ${button('Spin the wheel', 'spin')}
     ${!fullSSA ? '<p class="tiny">Using the bundled rankings while the full SSA data is unavailable.</p>' : ''}</section>
-    ${spinning === undefined ? '' : spinning ? `<section class="card center"><h1>${esc(spinning[0])}</h1><p>${esc(spinning[1])}</p>
-      <p class="muted tiny">${esc(popularity(spinning[0], state.gender))}</p>${searchLink(spinning[0])}
-      <div class="votes">${voteOptions.map(([value, label]) => button(label, 'spin-vote', `data-value="${value}"`)).join('')}</div></section>`
-      : '<div class="card">No unused suggestions match. Try another theme or keyword.</div>'}`;
+    ${wheelCard(spinning, popularity, state.gender)}`;
 }
 
 function settings(model) {
@@ -198,7 +219,7 @@ function settings(model) {
     <form id="profile-form">${profileFields(profile)}<button>Save your profile</button></form>
     <form id="baby-form">${babyFields(state)}<button>Save baby details</button></form>
     <p class="tiny">Game days start at noon Eastern. Weekly cuts begin after a second parent joins. Cut refunds expire at noon the next day.</p>
-    ${button(demo ? (demoSlot ? 'Play as Alex' : 'Play as Sam') : 'Sign out', demo ? 'switch' : 'signout', 'class="secondary"')}
+    ${button(demo ? 'Play as ' + caps(state.parents[1 - demoSlot].name) : 'Sign out', demo ? 'switch' : 'signout', 'class="secondary"')}
     ${demo ? button('Leave demo', 'signout', 'class="secondary"') : ''}
     ${button('Close', 'close', 'class="text-button"')}`;
 }
@@ -217,7 +238,7 @@ export function views(model) {
     body: `${logo()}<div class="meta"><span>${demo ? 'DEMO' : 'PRIVATE LIST'} · ${state.names.length} NAMES</span>
       <span>${marked(state, slot)} marked</span></div>
       <progress aria-label="Active names you’ve marked" max="${list.length || 1}" value="${marked(state, slot)}"></progress>
-      <div class="group-line"><b class="parent-${slot}">${esc(state.parents[slot].name)} · ${esc(state.parents[slot].title)}</b>
+      <div class="group-line"><b class="parent-${slot}">${caps(state.parents[slot].name)} · ${caps(state.parents[slot].title)}</b>
       <small>${demo ? 'This browser only' : connected ? '● Live sync' : 'Offline · Reconnecting'}</small></div>
       ${({ home, play, results, add })[screen](model)}`,
   };

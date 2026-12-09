@@ -60,6 +60,15 @@ dialog .secondary + .secondary { margin-top: 8px; }
 .baby img { width: 100%; vertical-align: middle; animation: breathe 9s ease-in-out infinite; }
 @keyframes breathe { 30% { scale: 1.035; rotate: -1deg; } 67% { scale: 1.01; rotate: 1deg; } }
 #vote-card { touch-action: pan-y; }
+h1, h2, h3, main input[name="name"], main input[name="namesake"], dialog input[name="name"] {
+  text-transform: uppercase;
+}
+main:has(#wheel-result) {
+  padding-bottom: max(105px, calc(50dvh - var(--wheel-card-height, 0px) / 2));
+}
+.wheel-theme { justify-content: center; margin: 0; color: #385d79; }
+.wheel-namesake { font-size: clamp(16px, 4vw, 22px); overflow-wrap: anywhere; }
+.wheel-source { color: #214d70; font-size: .82em; }
 @media (max-width: 365px) {
   main { padding-inline: 12px; }
   .card, .panel { padding-inline: 14px; }
