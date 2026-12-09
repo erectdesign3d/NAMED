@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#122c49">
+  <title>NAME’D · Baby name game</title>
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./shared.css">
+</head>
+<body>
+  <div class="baby" id="baby" aria-hidden="true"><img src="./baby.svg" alt=""></div>
+  <header>
+    <button id="back" type="button" aria-label="Home">‹</button>
+    <b>NAME’D</b>
+    <button id="settings" type="button" aria-label="Settings" hidden>•••</button>
+  </header>
+  <main id="app"><p>Loading NAME’D…</p></main>
+  <div id="notice" class="toast" role="status" hidden></div>
+  <nav id="nav" aria-label="Game screens" hidden></nav>
+  <dialog id="modal" aria-labelledby="settings-title"></dialog>
+  <noscript><p>Enable JavaScript to play NAME’D.</p></noscript>
+  <script type="module" src="./app.mjs"></script>
+</body>
+</html>

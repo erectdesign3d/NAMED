@@ -1,0 +1,138 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "named_v3": {
+      "accounts": {
+        "$uid": {
+          ".read": "auth != null && auth.token.firebase.sign_in_provider == 'google.com' && auth.token.email_verified == true && auth.uid == $uid",
+          ".write": "auth != null && auth.token.firebase.sign_in_provider == 'google.com' && auth.token.email_verified == true && auth.uid == $uid && !data.exists() && newData.exists()",
+          ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{1,128}$/) && (newData.parent().parent().child('groups').child(newData.val()).child('owner/uid').val() == $uid || newData.parent().parent().child('groups').child(newData.val()).child('partner/uid').val() == $uid)"
+        }
+      },
+      "groups": {
+        "$group": {
+          ".read": "auth != null && auth.token.firebase.sign_in_provider == 'google.com' && auth.token.email_verified == true && (root.child('named_v3/groups').child($group).child('owner/uid').val() == auth.uid || root.child('named_v3/groups').child($group).child('partner/uid').val() == auth.uid)",
+          "owner": {
+            ".write": "auth != null && auth.token.firebase.sign_in_provider == 'google.com' && auth.token.email_verified == true && $group == auth.uid && !data.exists() && !root.child('named_v3/accounts').child(auth.uid).exists() && newData.exists()",
+            ".validate": "newData.hasChildren(['uid', 'at', 'name', 'title', 'gender', 'due', 'deadline']) && newData.child('uid').val() == auth.uid && newData.parent().parent().parent().parent().child('named_v3/accounts').child(auth.uid).val() == $group",
+            "uid": {
+              ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{1,128}$/)"
+            },
+            "at": {
+              ".validate": "newData.isNumber() && newData.val() == now"
+            },
+            "name": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 80"
+            },
+            "title": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
+            },
+            "due": {
+              ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/)"
+            },
+            "deadline": {
+              ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/)"
+            },
+            "gender": {
+              ".validate": "newData.val() == 'Boy' || newData.val() == 'Girl' || newData.val() == 'Surprise'"
+            },
+            "$other": {
+              ".validate": "false"
+            }
+          },
+          "invite": {
+            ".read": "auth != null && auth.token.firebase.sign_in_provider == 'google.com' && auth.token.email_verified == true && root.child('named_v3/groups').child($group).child('invite').child('email').val() == auth.token.email.toLowerCase()",
+            ".write": "auth != null && auth.token.firebase.sign_in_provider == 'google.com' && auth.token.email_verified == true && root.child('named_v3/groups').child($group).child('owner/uid').val() == auth.uid && !root.child('named_v3/groups').child($group).child('partner').exists()",
+            ".validate": "newData.hasChildren(['email', 'token', 'expires'])",
+            "email": {
+              ".validate": "newData.isString() && newData.val().length <= 254 && newData.val().matches(/^[^@ ]+@[^@ ]+\\.[^@ ]+$/) && newData.val() != auth.token.email.toLowerCase()"
+            },
+            "token": {
+              ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9]{48}$/)"
+            },
+            "expires": {
+              ".validate": "newData.isNumber() && newData.val() > now && newData.val() <= now + 691200000"
+            },
+            "$other": {
+              ".validate": "false"
+            }
+          },
+          "partner": {
+            ".write": "auth != null && auth.token.firebase.sign_in_provider == 'google.com' && auth.token.email_verified == true && auth.uid != $group && !data.exists() && newData.exists() && !root.child('named_v3/accounts').child(auth.uid).exists() && root.child('named_v3/groups').child($group).child('invite').child('email').val() == auth.token.email.toLowerCase() && root.child('named_v3/groups').child($group).child('invite').child('expires').val() > now && root.child('named_v3/groups').child($group).child('invite').child('token').val() == newData.child('proof').val()",
+            ".validate": "newData.hasChildren(['uid', 'at', 'name', 'title', 'proof']) && newData.child('uid').val() == auth.uid && newData.parent().parent().parent().parent().child('named_v3/accounts').child(auth.uid).val() == $group",
+            "uid": {
+              ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{1,128}$/)"
+            },
+            "at": {
+              ".validate": "newData.isNumber() && newData.val() == now"
+            },
+            "name": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 80"
+            },
+            "title": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
+            },
+            "proof": {
+              ".validate": "newData.isString() && newData.val().matches(/^[a-f0-9]{48}$/)"
+            },
+            "$other": {
+              ".validate": "false"
+            }
+          },
+          "events": {
+            "$id": {
+              ".write": "auth != null && auth.token.firebase.sign_in_provider == 'google.com' && auth.token.email_verified == true && (root.child('named_v3/groups').child($group).child('owner/uid').val() == auth.uid || root.child('named_v3/groups').child($group).child('partner/uid').val() == auth.uid) && root.child('named_v3/accounts').child(auth.uid).val() == $group && $id.matches(/^[a-z0-9]{16,32}$/) && !data.exists() && newData.exists()",
+              ".validate": "newData.hasChildren(['uid', 'at', 'kind']) && newData.child('uid').val() == auth.uid && ((newData.child('kind').val() == 'profile' && newData.hasChildren(['name', 'title']) && !newData.child('due').exists() && !newData.child('deadline').exists() && !newData.child('gender').exists() && !newData.child('namesake').exists() && !newData.child('reason').exists() && !newData.child('target').exists() && !newData.child('action').exists() && !newData.child('vote').exists() && !newData.child('type').exists()) || (newData.child('kind').val() == 'baby' && newData.hasChildren(['due', 'deadline', 'gender']) && !newData.child('name').exists() && !newData.child('title').exists() && !newData.child('namesake').exists() && !newData.child('reason').exists() && !newData.child('target').exists() && !newData.child('action').exists() && !newData.child('vote').exists() && !newData.child('type').exists()) || (newData.child('kind').val() == 'add' && newData.hasChildren(['name']) && !newData.child('title').exists() && !newData.child('due').exists() && !newData.child('deadline').exists() && !newData.child('gender').exists() && !newData.child('target').exists() && !newData.child('action').exists() && !newData.child('type').exists() && newData.child('vote').val() != 'no') || (newData.child('kind').val() == 'reject' && newData.hasChildren(['name']) && !newData.child('title').exists() && !newData.child('due').exists() && !newData.child('deadline').exists() && !newData.child('gender').exists() && !newData.child('namesake').exists() && !newData.child('reason').exists() && !newData.child('target').exists() && !newData.child('action').exists() && !newData.child('vote').exists() && !newData.child('type').exists()) || (newData.child('kind').val() == 'vote' && newData.hasChildren(['target', 'vote']) && !newData.child('name').exists() && !newData.child('title').exists() && !newData.child('due').exists() && !newData.child('deadline').exists() && !newData.child('gender').exists() && !newData.child('namesake').exists() && !newData.child('reason').exists() && !newData.child('action').exists() && !newData.child('type').exists()) || (newData.child('kind').val() == 'undo' && newData.hasChildren(['target', 'action']) && !newData.child('name').exists() && !newData.child('title').exists() && !newData.child('due').exists() && !newData.child('deadline').exists() && !newData.child('gender').exists() && !newData.child('namesake').exists() && !newData.child('reason').exists() && !newData.child('vote').exists() && !newData.child('type').exists()) || (newData.child('kind').val() == 'like' && newData.hasChildren(['target']) && !newData.child('name').exists() && !newData.child('title').exists() && !newData.child('due').exists() && !newData.child('deadline').exists() && !newData.child('gender').exists() && !newData.child('namesake').exists() && !newData.child('reason').exists() && !newData.child('action').exists() && !newData.child('vote').exists() && !newData.child('type').exists()) || (newData.child('kind').val() == 'bonus' && newData.hasChildren(['target', 'type']) && !newData.child('name').exists() && !newData.child('title').exists() && !newData.child('due').exists() && !newData.child('deadline').exists() && !newData.child('gender').exists() && !newData.child('namesake').exists() && !newData.child('reason').exists() && !newData.child('action').exists() && !newData.child('vote').exists()))",
+              "uid": {
+                ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{1,128}$/)"
+              },
+              "at": {
+                ".validate": "newData.isNumber() && newData.val() == now"
+              },
+              "kind": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 7"
+              },
+              "name": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 80"
+              },
+              "title": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
+              },
+              "due": {
+                ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/)"
+              },
+              "deadline": {
+                ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/)"
+              },
+              "gender": {
+                ".validate": "newData.val() == 'Boy' || newData.val() == 'Girl' || newData.val() == 'Surprise'"
+              },
+              "namesake": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 160"
+              },
+              "reason": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 500"
+              },
+              "target": {
+                ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9]{16,32}$/)"
+              },
+              "action": {
+                ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9]{16,32}$/)"
+              },
+              "vote": {
+                ".validate": "newData.val() == 'yes' || newData.val() == 'maybe' || newData.val() == 'no'"
+              },
+              "type": {
+                ".validate": "newData.val() == 'daily' || newData.val() == 'refund'"
+              },
+              "$other": {
+                ".validate": "false"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
