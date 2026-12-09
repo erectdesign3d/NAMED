@@ -37,6 +37,24 @@
             "gender": {
               ".validate": "newData.val() == 'Boy' || newData.val() == 'Girl' || newData.val() == 'Surprise'"
             },
+            "avatar": {
+              ".validate": "newData.hasChildren(['eyes', 'skin', 'hair', 'length'])",
+              "eyes": {
+                ".validate": "newData.val() == 'Blue' || newData.val() == 'Green' || newData.val() == 'Brown' || newData.val() == 'Hazel'"
+              },
+              "skin": {
+                ".validate": "newData.val() == 'Fair' || newData.val() == 'Medium' || newData.val() == 'Deep'"
+              },
+              "hair": {
+                ".validate": "newData.val() == 'Blonde' || newData.val() == 'Brown' || newData.val() == 'Black' || newData.val() == 'Red'"
+              },
+              "length": {
+                ".validate": "newData.val() == 'Bald' || newData.val() == 'Short' || newData.val() == 'Long' || newData.val() == 'Wild'"
+              },
+              "$other": {
+                ".validate": "false"
+              }
+            },
             "$other": {
               ".validate": "false"
             }
@@ -83,7 +101,7 @@
           "events": {
             "$id": {
               ".write": "auth != null && auth.token.firebase.sign_in_provider == 'google.com' && auth.token.email_verified == true && (root.child('named_v3/groups').child($group).child('owner/uid').val() == auth.uid || root.child('named_v3/groups').child($group).child('partner/uid').val() == auth.uid) && root.child('named_v3/accounts').child(auth.uid).val() == $group && $id.matches(/^[a-z0-9]{16,32}$/) && !data.exists() && newData.exists()",
-              ".validate": "newData.hasChildren(['uid', 'at', 'kind']) && newData.child('uid').val() == auth.uid && ((newData.child('kind').val() == 'profile' && newData.hasChildren(['name', 'title']) && !newData.child('due').exists() && !newData.child('deadline').exists() && !newData.child('gender').exists() && !newData.child('namesake').exists() && !newData.child('reason').exists() && !newData.child('target').exists() && !newData.child('action').exists() && !newData.child('vote').exists() && !newData.child('type').exists()) || (newData.child('kind').val() == 'baby' && newData.hasChildren(['due', 'deadline', 'gender']) && !newData.child('name').exists() && !newData.child('title').exists() && !newData.child('namesake').exists() && !newData.child('reason').exists() && !newData.child('target').exists() && !newData.child('action').exists() && !newData.child('vote').exists() && !newData.child('type').exists()) || (newData.child('kind').val() == 'add' && newData.hasChildren(['name']) && !newData.child('title').exists() && !newData.child('due').exists() && !newData.child('deadline').exists() && !newData.child('gender').exists() && !newData.child('target').exists() && !newData.child('action').exists() && !newData.child('type').exists() && newData.child('vote').val() != 'no') || (newData.child('kind').val() == 'reject' && newData.hasChildren(['name']) && !newData.child('title').exists() && !newData.child('due').exists() && !newData.child('deadline').exists() && !newData.child('gender').exists() && !newData.child('namesake').exists() && !newData.child('reason').exists() && !newData.child('target').exists() && !newData.child('action').exists() && !newData.child('vote').exists() && !newData.child('type').exists()) || (newData.child('kind').val() == 'vote' && newData.hasChildren(['target', 'vote']) && !newData.child('name').exists() && !newData.child('title').exists() && !newData.child('due').exists() && !newData.child('deadline').exists() && !newData.child('gender').exists() && !newData.child('namesake').exists() && !newData.child('reason').exists() && !newData.child('action').exists() && !newData.child('type').exists()) || (newData.child('kind').val() == 'undo' && newData.hasChildren(['target', 'action']) && !newData.child('name').exists() && !newData.child('title').exists() && !newData.child('due').exists() && !newData.child('deadline').exists() && !newData.child('gender').exists() && !newData.child('namesake').exists() && !newData.child('reason').exists() && !newData.child('vote').exists() && !newData.child('type').exists()) || (newData.child('kind').val() == 'like' && newData.hasChildren(['target']) && !newData.child('name').exists() && !newData.child('title').exists() && !newData.child('due').exists() && !newData.child('deadline').exists() && !newData.child('gender').exists() && !newData.child('namesake').exists() && !newData.child('reason').exists() && !newData.child('action').exists() && !newData.child('vote').exists() && !newData.child('type').exists()) || (newData.child('kind').val() == 'bonus' && newData.hasChildren(['target', 'type']) && !newData.child('name').exists() && !newData.child('title').exists() && !newData.child('due').exists() && !newData.child('deadline').exists() && !newData.child('gender').exists() && !newData.child('namesake').exists() && !newData.child('reason').exists() && !newData.child('action').exists() && !newData.child('vote').exists()))",
+              ".validate": "newData.hasChildren(['uid', 'at', 'kind']) && newData.child('uid').val() == auth.uid && ((newData.child('kind').val() == 'avatar') == newData.child('avatar').exists()) && ((newData.child('kind').val() == 'profile' && newData.hasChildren(['name', 'title']) && !newData.child('due').exists() && !newData.child('deadline').exists() && !newData.child('gender').exists() && !newData.child('namesake').exists() && !newData.child('reason').exists() && !newData.child('target').exists() && !newData.child('action').exists() && !newData.child('vote').exists() && !newData.child('type').exists()) || (newData.child('kind').val() == 'baby' && newData.hasChildren(['due', 'deadline', 'gender']) && !newData.child('name').exists() && !newData.child('title').exists() && !newData.child('namesake').exists() && !newData.child('reason').exists() && !newData.child('target').exists() && !newData.child('action').exists() && !newData.child('vote').exists() && !newData.child('type').exists()) || (newData.child('kind').val() == 'add' && newData.hasChildren(['name']) && !newData.child('title').exists() && !newData.child('due').exists() && !newData.child('deadline').exists() && !newData.child('gender').exists() && !newData.child('target').exists() && !newData.child('action').exists() && !newData.child('type').exists() && newData.child('vote').val() != 'no') || (newData.child('kind').val() == 'reject' && newData.hasChildren(['name']) && !newData.child('title').exists() && !newData.child('due').exists() && !newData.child('deadline').exists() && !newData.child('gender').exists() && !newData.child('namesake').exists() && !newData.child('reason').exists() && !newData.child('target').exists() && !newData.child('action').exists() && !newData.child('vote').exists() && !newData.child('type').exists()) || (newData.child('kind').val() == 'vote' && newData.hasChildren(['target', 'vote']) && !newData.child('name').exists() && !newData.child('title').exists() && !newData.child('due').exists() && !newData.child('deadline').exists() && !newData.child('gender').exists() && !newData.child('namesake').exists() && !newData.child('reason').exists() && !newData.child('action').exists() && !newData.child('type').exists()) || (newData.child('kind').val() == 'undo' && newData.hasChildren(['target', 'action']) && !newData.child('name').exists() && !newData.child('title').exists() && !newData.child('due').exists() && !newData.child('deadline').exists() && !newData.child('gender').exists() && !newData.child('namesake').exists() && !newData.child('reason').exists() && !newData.child('vote').exists() && !newData.child('type').exists()) || (newData.child('kind').val() == 'like' && newData.hasChildren(['target']) && !newData.child('name').exists() && !newData.child('title').exists() && !newData.child('due').exists() && !newData.child('deadline').exists() && !newData.child('gender').exists() && !newData.child('namesake').exists() && !newData.child('reason').exists() && !newData.child('action').exists() && !newData.child('vote').exists() && !newData.child('type').exists()) || (newData.child('kind').val() == 'bonus' && newData.hasChildren(['target', 'type']) && !newData.child('name').exists() && !newData.child('title').exists() && !newData.child('due').exists() && !newData.child('deadline').exists() && !newData.child('gender').exists() && !newData.child('namesake').exists() && !newData.child('reason').exists() && !newData.child('action').exists() && !newData.child('vote').exists()) || (newData.child('kind').val() == 'avatar' && newData.hasChildren(['gender', 'avatar']) && !newData.child('name').exists() && !newData.child('title').exists() && !newData.child('due').exists() && !newData.child('deadline').exists() && !newData.child('namesake').exists() && !newData.child('reason').exists() && !newData.child('target').exists() && !newData.child('action').exists() && !newData.child('vote').exists() && !newData.child('type').exists()))",
               "uid": {
                 ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{1,128}$/)"
               },
@@ -125,6 +143,24 @@
               },
               "type": {
                 ".validate": "newData.val() == 'daily' || newData.val() == 'refund'"
+              },
+              "avatar": {
+                ".validate": "newData.hasChildren(['eyes', 'skin', 'hair', 'length'])",
+                "eyes": {
+                  ".validate": "newData.val() == 'Blue' || newData.val() == 'Green' || newData.val() == 'Brown' || newData.val() == 'Hazel'"
+                },
+                "skin": {
+                  ".validate": "newData.val() == 'Fair' || newData.val() == 'Medium' || newData.val() == 'Deep'"
+                },
+                "hair": {
+                  ".validate": "newData.val() == 'Blonde' || newData.val() == 'Brown' || newData.val() == 'Black' || newData.val() == 'Red'"
+                },
+                "length": {
+                  ".validate": "newData.val() == 'Bald' || newData.val() == 'Short' || newData.val() == 'Long' || newData.val() == 'Wild'"
+                },
+                "$other": {
+                  ".validate": "false"
+                }
               },
               "$other": {
                 ".validate": "false"

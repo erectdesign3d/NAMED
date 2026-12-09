@@ -2,8 +2,9 @@ import { bundledSSA } from './catalog.mjs';
 import { buildDiscoveryCatalog, drawSuggestion } from './discovery.mjs?v=2000';
 import {
   addDay, bonusType, calendarDay, gameDay, nameKey, ranked, replay, validDate,
-} from './game.mjs';
-import { reminderDialog, views } from './views.mjs?v=calendar';
+} from './game.mjs?v=womb';
+import { avatarEditor, reminderDialog, views } from './views.mjs?v=womb';
+import { defaultAvatar, describeAvatar, genders, paintAvatar, traits } from './avatar.mjs';
 
 const $ = id => document.getElementById(id);
 const fragment = new URLSearchParams(location.hash.slice(1));
@@ -16,6 +17,7 @@ let screen = 'home', stage = 'welcome', selected = '', spinning, undo;
 let demo = false, demoSlot = 0, busy = false, connected = false, authChecked = false;
 let error = '', toastTimer, accountRequest = 0;
 let filters = { theme: '' };
+let setupBaby, avatarDraft, buildAfterJoin = false;
 let source = bundledSSA, fullSSA = false;
 const catalog = buildDiscoveryCatalog();
 let displayedDay, displayedCalendarDay;
@@ -72,7 +74,7 @@ function toast(message) {
 }
 
 function editing() {
-  return ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName);
+  return $('avatar-editor').open || ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName);
 }
 
 function refresh(force = false) {
@@ -107,6 +109,7 @@ async function loadUser(next) {
   unwatch?.();
   unwatch = undefined;
   group = state = undefined;
+  setupBaby = undefined;
   groupId = selected = '';
   undo = undefined;
   spinning = undefined;
@@ -133,6 +136,10 @@ async function loadUser(next) {
         group = nextGroup;
         stage = 'game';
         refresh();
+        if (buildAfterJoin) {
+          buildAfterJoin = false;
+          openAvatar();
+        }
       }, () => {
         if (request !== accountRequest) return;
         group = state = undefined;
@@ -174,7 +181,7 @@ function render() {
     stage, screen, error, demo, demoSlot, authChecked, hasBackend: !!backend, connected,
     user, group, state, busy, pendingInvite: inviteRequested && !!location.hash, activeInvite,
     slot: slot(), now: now(), selected: state ? selectedName() : undefined,
-    deck: state ? deck() : [], spinning, undo, filters, popularity,
+    deck: state ? deck() : [], spinning, undo, filters, popularity, setupBaby,
   };
   const result = views(model);
   $('app').innerHTML = result.body;
@@ -182,7 +189,10 @@ function render() {
   $('nav').hidden = stage !== 'game';
   $('settings').hidden = stage !== 'game';
   $('back').hidden = stage !== 'game';
-  if (result.growth) document.documentElement.style.setProperty('--growth', result.growth);
+  document.documentElement.style.setProperty('--growth', result.growth ?? 1.1);
+  const baby = state || setupBaby;
+  paintAvatar($('baby-avatar'), baby?.gender || 'Surprise', baby?.avatar || defaultAvatar);
+  document.body.dataset.screen = stage === 'game' ? screen : stage;
   const voteCard = $('vote-card');
   if (voteCard) {
     let touch;
@@ -283,7 +293,7 @@ async function castVote(value) {
     const motion = { yes: ['translateY(0)', 'translateY(-20px)', 'translateY(0)'],
       maybe: ['rotate(0deg)', 'rotate(-5deg)', 'rotate(5deg)', 'rotate(0deg)'],
       no: ['translateX(0)', 'translateX(-12px)', 'translateX(12px)', 'translateX(0)'] };
-    $('baby').querySelector('img').animate(motion[value].map(transform => ({ transform })), 450);
+    $('baby').firstElementChild.animate(motion[value].map(transform => ({ transform })), 450);
   }
   render();
 }
@@ -317,8 +327,11 @@ async function formAction(event) {
     if ('title' in fields && !fields.title) throw new Error('Enter a title.');
     if (form.id === 'create-group' || form.id === 'join-group') {
       busy = true;
-      form.querySelector('button').disabled = true;
-      await onboarding(fields, form.id === 'join-group');
+      const joining = form.id === 'join-group';
+      buildAfterJoin = joining && event.submitter?.value === 'avatar';
+      for (const button of form.querySelectorAll('button')) button.disabled = true;
+      if (!joining && setupBaby) fields.avatar = setupBaby.avatar;
+      await onboarding(fields, joining);
       busy = false;
       refresh(true);
     } else if (form.id === 'invite-form') {
@@ -343,7 +356,8 @@ async function formAction(event) {
     }
   } catch (failure) {
     busy = false;
-    form.querySelector('button')?.removeAttribute('disabled');
+    if (form.id === 'join-group') buildAfterJoin = false;
+    for (const button of form.querySelectorAll('button')) button.disabled = false;
     if (form.id === 'join-group' && failure.code === 'PERMISSION_DENIED') {
       activeInvite = await inspectInvite();
       if (activeInvite.usable) activeInvite = { message: 'This invitation was already used or your account belongs to a group.' };
@@ -366,8 +380,68 @@ function openDialog(content) {
   modal.showModal();
 }
 
+function openAvatar() {
+  const dialog = $('avatar-editor');
+  if (dialog.open) return;
+  const current = state || setupBaby;
+  const formGender = $('create-group')?.elements.gender ?? $('baby-form')?.elements.gender;
+  avatarDraft = {
+    gender: formGender?.value || current?.gender || 'Surprise',
+    avatar: { ...(current?.avatar || defaultAvatar) },
+  };
+  dialog.innerHTML = avatarEditor(avatarDraft.gender, avatarDraft.avatar);
+  updateAvatarPreview();
+  dialog.showModal();
+  dialog.scrollTop = 0;
+}
+
+function updateAvatarPreview() {
+  const { gender, avatar } = avatarDraft;
+  paintAvatar($('avatar-preview'), gender, avatar);
+  $('avatar-description').textContent = describeAvatar(gender, avatar);
+}
+
+function changeTrait(input) {
+  const { trait } = input.dataset;
+  const value = (trait === 'gender' ? genders : traits[trait].options)[input.valueAsNumber];
+  if (trait === 'gender') avatarDraft.gender = value;
+  else avatarDraft.avatar[trait] = value;
+  input.setAttribute('aria-valuetext', value);
+  input.parentElement.querySelector('output').value = value;
+}
+
+async function saveAvatar(button) {
+  if (busy) return;
+  const dialog = $('avatar-editor');
+  if (stage === 'create') {
+    setupBaby = avatarDraft;
+    $('create-group').elements.gender.value = setupBaby.gender;
+    $('setup-avatar-status').hidden = false;
+    paintAvatar($('baby-avatar'), setupBaby.gender, setupBaby.avatar);
+    dialog.close();
+    return;
+  }
+  const status = $('avatar-save-status');
+  if (!demo && !connected) {
+    status.textContent = 'Reconnect to save your baby.';
+    return;
+  }
+  for (const control of dialog.querySelectorAll('button, input')) control.disabled = true;
+  try {
+    if (await saveEvent('avatar', avatarDraft)) {
+      const babyForm = $('baby-form');
+      if (babyForm) babyForm.elements.gender.value = avatarDraft.gender;
+      dialog.close();
+      render();
+      toast('Baby saved.');
+    } else status.textContent = 'The baby could not be saved. Try again.';
+  } finally {
+    for (const control of dialog.querySelectorAll('button, input')) control.disabled = false;
+    if (dialog.open) button.focus();
+  }
+}
+
 function spin() {
-  filters = { theme: $('theme').value };
   spinning = drawSuggestion(catalog, state, filters);
   render();
   requestAnimationFrame(() => {
@@ -408,6 +482,19 @@ const actions = {
   retry: () => backend && loadUser(user),
   demo: beginDemo,
   settings,
+  avatar: openAvatar,
+  'avatar-reset': () => {
+    const editor = $('avatar-editor');
+    for (const input of editor.querySelectorAll('[data-trait]')) {
+      const trait = input.dataset.trait;
+      input.value = trait === 'gender' ? genders.indexOf('Surprise') : traits[trait].options.indexOf(defaultAvatar[trait]);
+      changeTrait(input);
+    }
+    $('avatar-save-status').textContent = '';
+    updateAvatarPreview();
+  },
+  'avatar-save': saveAvatar,
+  'avatar-close': () => $('avatar-editor').close(),
   close: () => $('modal').close(),
   switch: () => {
     $('modal').close();
@@ -464,6 +551,14 @@ document.addEventListener('click', event => {
     });
   }
 });
+document.addEventListener('input', event => {
+  if (event.target.matches('[data-trait]')) {
+    changeTrait(event.target);
+    updateAvatarPreview();
+  }
+  if (event.target.name === 'wheel-theme') filters = { theme: event.target.value };
+});
+$('avatar-editor').addEventListener('cancel', event => { if (busy) event.preventDefault(); });
 document.addEventListener('submit', formAction);
 $('back').onclick = actions.home;
 $('settings').onclick = actions.settings;

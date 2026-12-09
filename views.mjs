@@ -1,16 +1,16 @@
 import {
   addDay, bonusType, dateAtNoon, daysLeft, gameDay, marked, nextFriday, ranked, score, slotKey,
-} from './game.mjs';
+} from './game.mjs?v=womb';
 import { dateFacts } from './facts.mjs';
 import { isGenderNeutral, neutralTheme, themes } from './discovery.mjs?v=2000';
 import { appleReminderUrl, googleReminderUrl, reminderFile } from './calendar.mjs';
+import { defaultAvatar, describeAvatar, genders, traits } from './avatar.mjs';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[char]);
 const caps = value => esc(String(value ?? '').toLocaleUpperCase());
 const neutralTag = name => isGenderNeutral(name) ? `<span class="name-tag">${caps(neutralTheme)}</span>` : '';
-const sexOptions = ['Boy', 'Girl', 'Surprise'];
 const titles = ['Mother', 'Father', 'Other'];
 const tabs = [['home', '⌂'], ['play', '▷'], ['results', '☷'], ['add', '＋']];
 const voteOptions = [['yes', '♥ Yes'], ['maybe', '– Maybe'], ['no', '× No']];
@@ -38,7 +38,7 @@ function profileFields(profile = {}) {
 }
 
 function babyFields(baby = {}) {
-  return `<label>Baby’s gender<select name="gender">${sexOptions.map(sex =>
+  return `<label>Baby’s gender<select name="gender">${genders.map(sex =>
     `<option value="${sex}"${(baby.gender ?? 'Surprise') === sex ? ' selected' : ''}>${caps(sex)}</option>`).join('')}</select></label>
     <div class="grid"><label>Due date<input type="date" name="due" value="${esc(baby.due)}" required></label>
     <label>Naming deadline<input type="date" name="deadline" value="${esc(baby.deadline)}" required></label></div>`;
@@ -64,8 +64,11 @@ function registration(model) {
     ${joining && !activeInvite?.usable ? `<p role="alert">${esc(activeInvite?.message || 'Checking your invitation…')}</p>` : `
       <p>${joining ? 'Add your name and title to start voting.' : 'Start picking names now. Invite your partner whenever you’re ready.'}</p>
       <form id="${joining ? 'join-group' : 'create-group'}">
-        ${profileFields({ name: user.displayName || '' })}${joining ? '' : babyFields()}
+        ${profileFields({ name: user.displayName || '' })}${joining ? '' : `${babyFields(model.setupBaby)}
+          ${button('Build-a-Baby', 'avatar', 'class="secondary"')}
+          <p class="tiny muted" id="setup-avatar-status"${model.setupBaby ? '' : ' hidden'}>Baby look selected.</p>`}
         <button${disabled(busy || !connected)}>${joining ? 'Join private list' : 'Create private list'}</button>
+        ${joining ? `<button class="secondary" value="avatar"${disabled(busy || !connected)}>Join and build a baby</button>` : ''}
       </form>`}
     ${!connected ? '<p role="status">Connecting to Firebase…</p>' : ''}
     ${button('Switch Google account', 'signout', 'class="secondary"')}</section>`;
@@ -206,10 +209,11 @@ function add(model) {
     <label>First name<input name="name" maxlength="80" placeholder="e.g. Theodore" required></label>
     <label>Namesake <span>(optional)</span><input name="namesake" maxlength="160"></label>
     <label>Reason <span>(optional)</span><input name="reason" maxlength="500"></label>
-    <button>Add to the list</button></form></section>
-    <section class="panel"><h2>⟳ Spin the wheel</h2><p>Yes or Maybe adds a suggestion. No dismisses it for your group.</p>
-    <label>Theme<select id="theme"><option value="">All themes</option>${themes.map(t =>
-      `<option value="${esc(t)}"${t === filters.theme ? ' selected' : ''}>${caps(t)}</option>`).join('')}</select></label>
+    <button>Add to the shared list</button></form></section>
+    <section class="wheel"><h2>⟳ Spin the wheel</h2><p>Yes or Maybe adds a suggestion. No dismisses it for your group.</p>
+    <fieldset class="theme-picker"><legend>Theme <span>(optional)</span></legend>
+      ${['', ...themes].map(t => `<label><input type="radio" name="wheel-theme" value="${esc(t)}"${t === filters.theme ? ' checked' : ''}>
+        <span>${caps(t || 'All themes')}</span></label>`).join('')}</fieldset>
     ${button('Spin the wheel', 'spin')}</section>
     ${wheelCard(spinning, popularity, state.gender)}`;
 }
@@ -219,10 +223,38 @@ function settings(model) {
   return `<h2 id="dialog-title">Settings</h2>
     <form id="profile-form">${profileFields(profile)}<button>Save your profile</button></form>
     <form id="baby-form">${babyFields(state)}<button>Save baby details</button></form>
+    ${button('Build-a-Baby', 'avatar', 'class="secondary"')}
     <p class="tiny">Game days start at noon Eastern. Weekly cuts begin after a second parent joins. Cut refunds expire at noon the next day.</p>
     ${button(demo ? 'Play as ' + caps(state.parents[1 - demoSlot].name) : 'Sign out', demo ? 'switch' : 'signout', 'class="secondary"')}
     ${demo ? button('Leave demo', 'signout', 'class="secondary"') : ''}
     ${button('Close', 'close', 'class="text-button"')}`;
+}
+
+export function avatarEditor(gender, avatar) {
+  const controls = { gender: { label: 'Baby’s gender', options: genders }, ...traits };
+  return `${logo()}<h1 id="avatar-title">Build-a-Baby</h1>
+    <div class="builder-layout">
+      <figure class="builder-preview">
+        <div class="builder-scene"><div class="avatar" id="avatar-preview" aria-hidden="true"></div></div>
+        <figcaption id="avatar-description">${esc(describeAvatar(gender, avatar))}</figcaption>
+      </figure>
+      <section class="builder-controls" aria-label="Build your baby">
+        <p>Choose your baby’s features. The preview updates as you go.</p>
+        ${Object.entries(controls).map(([key, { label, options }]) => {
+          const current = key === 'gender' ? gender : avatar[key] ?? defaultAvatar[key];
+          return `<div class="trait">
+            <div class="trait-heading"><label for="trait-${key}">${label}</label><output for="trait-${key}" aria-hidden="true">${esc(current)}</output></div>
+            <input id="trait-${key}" data-trait="${key}" type="range" min="0" max="${options.length - 1}" step="1"
+              value="${options.indexOf(current)}" aria-valuetext="${esc(current)}"${key === 'length' ? ' aria-describedby="wild-help"' : ''}>
+            <div class="trait-options" aria-hidden="true">${options.map(option => `<span>${esc(option)}</span>`).join('')}</div>
+          </div>`;
+        }).join('')}
+        <p class="tiny muted" id="wild-help">Wild hair adds a full beard and earrings.</p>
+        <div class="grid">${button('Reset', 'avatar-reset', 'class="secondary"')}${button('Use this baby', 'avatar-save')}</div>
+        <p class="tiny" id="avatar-save-status" role="status"></p>
+        ${button('Cancel', 'avatar-close', 'class="text-button"')}
+      </section>
+    </div>`;
 }
 
 export function reminderDialog(at) {

@@ -99,7 +99,7 @@ test('Add offers a neutral theme and Results tags matching saved names', () => {
   const state = { ...list('Surprise'), names, due: '2031-06-15', parents: [{ name: 'Maya', title: 'Mother' }, null] };
   const model = { stage: 'game', state, deck: names, slot: 0, now: 0, filters: { theme: '' } };
   const { body: add } = views({ ...model, screen: 'add' });
-  assert.match(add, /<option value="Gender Neutral">GENDER NEUTRAL<\/option>/);
+  assert.match(add, /<input type="radio" name="wheel-theme" value="Gender Neutral">\s*<span>GENDER NEUTRAL<\/span>/);
   assert.doesNotMatch(add, /keyword/i);
   const { body: results } = views({ ...model, screen: 'results' });
   assert.match(results, /ROWAN.*GENDER NEUTRAL/s);

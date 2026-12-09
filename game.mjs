@@ -1,3 +1,5 @@
+import { defaultAvatar, genders, validAvatar } from './avatar.mjs';
+
 export const zone = 'America/New_York';
 export const votes = { yes: 1, maybe: 0.5, no: 0 };
 const dayMs = 86400000;
@@ -92,6 +94,7 @@ export function replay(group, now) {
   const state = {
     parents: [{ name: owner.name, title: owner.title }, partner && { name: partner.name, title: partner.title }],
     due: owner.due, deadline: owner.deadline, gender: owner.gender,
+    avatar: validAvatar(owner.avatar) ? owner.avatar : defaultAvatar,
     names: [], rejected: new Set(), daily: {}, refunds: {},
     receipts: new Map(),
   };
@@ -121,6 +124,10 @@ function applyEvent({ state, event, id, slot, day, name, byName, byId, lastVote 
     case 'baby':
       if (!validDate(event.due) || !validDate(event.deadline)) return false;
       Object.assign(state, { gender: event.gender, due: event.due, deadline: event.deadline });
+      return true;
+    case 'avatar':
+      if (!genders.includes(event.gender) || !validAvatar(event.avatar)) return false;
+      Object.assign(state, { gender: event.gender, avatar: event.avatar });
       return true;
     case 'add':
     case 'reject': {

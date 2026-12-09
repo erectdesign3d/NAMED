@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bonusType, gameDay, nextFriday, ranked, replay, score, slotKey } from '../game.mjs';
+import { defaultAvatar } from '../avatar.mjs';
 
 const at = time => Date.parse(time);
 const thursday = at('2027-03-11T17:15:00Z');
@@ -19,6 +20,24 @@ function fixture(withPartner = true, joinAt = thursday) {
 function event(group, id, kind, fields, time, uid = 'owner') {
   group.events[id] = { kind, ...fields, at: time, uid };
 }
+
+test('avatar choices replay for both parents without replacing the baby dates', () => {
+  const group = fixture();
+  assert.deepEqual(replay(group, thursday).avatar, defaultAvatar);
+  const avatar = { eyes: 'Green', skin: 'Deep', hair: 'Black', length: 'Short' };
+  group.owner = { ...owner, avatar };
+  assert.deepEqual(replay(group, thursday).avatar, avatar);
+  const updated = { ...avatar, length: 'Wild' };
+  event(group, 'a', 'baby', { gender: 'Surprise', due: '2031-06-18', deadline: '2031-05-17' }, thursday + 1);
+  event(group, 'b', 'avatar', { gender: 'Girl', avatar: updated }, thursday + 1, 'partner');
+  event(group, 'c', 'avatar', { gender: 'Boy', avatar: { ...avatar, skin: 'Invalid' } }, thursday + 2);
+  const state = replay(group, thursday + 2);
+  assert.equal(state.gender, 'Girl');
+  assert.equal(state.due, '2031-06-18');
+  assert.equal(state.deadline, '2031-05-17');
+  assert.deepEqual(state.avatar, updated);
+  assert.equal(state.receipts.get('c'), false);
+});
 
 test('noon Eastern game days and prospective Friday cuts survive daylight saving', () => {
   assert.equal(gameDay(friday - 1), '2027-03-11');

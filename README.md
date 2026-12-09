@@ -29,7 +29,7 @@ From Home, choose **Add daily reminder** under Daily Bonus Votes. Apple Calendar
 - Female namesake additions draw on [NASA](https://www.nasa.gov/women-at-nasa/), the [International Women’s Sports Hall of Fame](https://www.womenssportsfoundation.org/sports/international-womens-sports-hall-of-fame/), the [National Inventors Hall of Fame](https://www.invent.org/inductees/list), the [National Women’s Hall of Fame](https://www.womenofthehall.org/women-of-the-hall/), and [Nobel Prize biographies](https://www.nobelprize.org/prizes/lists/nobel-prize-awarded-women/).
 - The wheel bundles namesake descriptions from [Wikidata (CC0)](https://www.wikidata.org/wiki/Wikidata:Licensing) and links to biographical sources for featured namesakes.
 - Date facts link their sources in the game. Dates without a curated entry show a short availability message.
-- The mobile layout and baby illustration build on the recovered prototype. The illustration uses its original SVG shapes with animation, and follows the device’s reduced-motion preference.
+- The warm background and transparent avatar artwork were generated with ImageGen. Build-a-Baby combines a base illustration with eye and skin recoloring, interchangeable hair, and a beard and earrings for Wild hair. The creator can choose an appearance during setup, and either parent can edit the shared avatar in Settings. The in-game avatar grows toward the due date and follows the device’s reduced-motion preference.
 
 ## Production rollout
 

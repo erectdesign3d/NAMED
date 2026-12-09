@@ -17,6 +17,7 @@ const firstToken = 'a'.repeat(48);
 const secondToken = 'b'.repeat(48);
 const ownerPath = db + '/groups/' + owner.uid;
 const firstEvent = 'abcdefghijklmnopqrst';
+const look = { eyes: 'Hazel', skin: 'Deep', hair: 'Red', length: 'Wild' };
 
 function jwt(user) {
   const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
@@ -67,14 +68,20 @@ test('Realtime Database private groups, two-account invite and append-only event
   await denied('PATCH', db, { ...owner, provider: 'password' }, create(owner));
   await denied('PUT', ownerPath + '/owner', owner, group(owner));
   await denied('PUT', db + '/accounts/' + owner.uid, owner, owner.uid);
-  await allowed('PATCH', db, owner, create(owner));
+  const createWithAvatar = avatar => ({
+    ...create(owner), ['groups/' + owner.uid + '/owner']: { ...group(owner), avatar },
+  });
+  await denied('PATCH', db, owner, createWithAvatar({ ...look, skin: 'Invalid' }));
+  await allowed('PATCH', db, owner, createWithAvatar(look));
   await allowed('PATCH', db, outsider, create(outsider));
   assert.equal(await allowed('GET', db + '/accounts/' + owner.uid, owner), owner.uid);
   await denied('GET', db + '/groups', owner);
   await denied('GET', ownerPath, outsider);
   await denied('GET', ownerPath, undefined);
   await denied('GET', db + '/accounts/' + owner.uid, partner);
-  assert.equal((await allowed('GET', ownerPath, owner)).owner.uid, owner.uid);
+  const savedOwner = (await allowed('GET', ownerPath, owner)).owner;
+  assert.equal(savedOwner.uid, owner.uid);
+  assert.deepEqual(savedOwner.avatar, look);
   const event = { kind: 'add', name: 'Ada', uid: owner.uid, at: timestamp };
   await allowed('PUT', ownerPath + '/events/' + firstEvent, owner, event);
   await denied('PUT', ownerPath + '/events/' + firstEvent, owner, { ...event, name: 'Changed' });
@@ -118,4 +125,15 @@ test('Realtime Database private groups, two-account invite and append-only event
     uid: winner.uid, kind: 'vote', target: firstEvent, vote: 'yes', at: timestamp,
   });
   assert.equal((await allowed('GET', ownerPath + '/events/bbbbbbbbbbbbbbbbbbbb', owner)).vote, 'yes');
+  const avatarEventPath = ownerPath + '/events/cccccccccccccccccccc';
+  const avatarEvent = { uid: winner.uid, kind: 'avatar', gender: 'Girl', avatar: look, at: timestamp };
+  await denied('PUT', avatarEventPath, outsider, { ...avatarEvent, uid: outsider.uid });
+  await denied('PUT', avatarEventPath, winner, { ...avatarEvent, avatar: { ...look, extra: true } });
+  await denied('PUT', avatarEventPath, winner, { ...avatarEvent, avatar: { eyes: look.eyes } });
+  await denied('PUT', avatarEventPath, winner, { ...avatarEvent, due: '2031-06-15' });
+  await denied('PUT', avatarEventPath, winner, { ...avatarEvent, kind: 'add', name: 'June' });
+  await allowed('PUT', avatarEventPath, winner, avatarEvent);
+  const synced = await allowed('GET', avatarEventPath, owner);
+  assert.equal(synced.gender, 'Girl');
+  assert.deepEqual(synced.avatar, look);
 });
