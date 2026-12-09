@@ -1,7 +1,7 @@
 import { bundledSSA } from './catalog.mjs';
 import { buildDiscoveryCatalog, drawSuggestion } from './discovery.mjs';
 import {
-  addDay, bonusType, calendarDay, gameDay, ranked, replay, validDate,
+  addDay, bonusType, calendarDay, gameDay, nameKey, ranked, replay, validDate,
 } from './game.mjs';
 import { views } from './views.mjs';
 
